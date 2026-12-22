@@ -60,6 +60,7 @@
       captainPhone: "",
       captainPassword: "",
       confirmPassword: "",
+      acceptedTerms: false,
       players: [
         { name: "", age: "" },
         { name: "", age: "" },
@@ -284,12 +285,6 @@
               <span class="option-chevron">${ICONS.chevronRight}</span>
             </button>
           </div>
-
-          <div class="demo-hint">
-            Live Supabase demo — Captain: <strong>Karthik</strong> / <strong>mvp1</strong> ·
-            Player: <strong>Rohan</strong> / <strong>2</strong> ·
-            Free: <strong>Vikram</strong> / <strong>vik1</strong>
-          </div>
         </div>
       </div>
     `;
@@ -421,14 +416,16 @@
             </button>
           </div>
 
-          <button type="submit" class="btn btn-primary" id="rt-submit-btn">Register Team & Continue</button>
-          ${termsNoticeHtml()}
+          ${termsConsentHtml("rt-terms-check", d.acceptedTerms)}
+          <button type="submit" class="btn btn-primary" id="rt-submit-btn" ${d.acceptedTerms ? "" : "disabled"}>Register Team & Continue</button>
         </form>
       </div>
     `;
 
     bindBackEntry();
-    bindTermsLinks();
+    bindTermsConsent("rt-terms-check", "rt-submit-btn", (checked) => {
+      d.acceptedTerms = checked;
+    });
 
     const syncDraft = () => {
       d.teamName = appEl.querySelector("#rt-team-name").value;
@@ -440,6 +437,8 @@
       d.captainPhone = appEl.querySelector("#rt-cap-phone").value;
       d.captainPassword = appEl.querySelector("#rt-cap-pw").value;
       d.confirmPassword = appEl.querySelector("#rt-cap-cpw").value;
+      const tcEl = appEl.querySelector("#rt-terms-check");
+      if (tcEl) d.acceptedTerms = tcEl.checked;
       appEl.querySelectorAll("[data-p-name]").forEach((el) => {
         d.players[Number(el.getAttribute("data-p-name"))].name = el.value;
       });
@@ -470,6 +469,12 @@
     appEl.querySelector("#register-team-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       syncDraft();
+      if (!d.acceptedTerms) {
+        state.formError = "Please accept the Terms and Conditions to register.";
+        renderRegisterTeam();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       const submitBtn = appEl.querySelector("#rt-submit-btn");
       setButtonBusy(submitBtn, true, "Registering...");
       const finalLocation =
@@ -501,6 +506,7 @@
         captainPhone: "",
         captainPassword: "",
         confirmPassword: "",
+        acceptedTerms: false,
         players: [
           { name: "", age: "" },
           { name: "", age: "" },
@@ -541,10 +547,6 @@
           </div>
 
           <button type="submit" class="btn btn-primary" id="lp-submit-btn">Login as Player</button>
-
-          <div class="demo-hint">
-            Demo: Username <strong>Rohan</strong> · Password <strong>2</strong> (MVP Strikers)
-          </div>
         </form>
       </div>
     `;
@@ -601,10 +603,6 @@
 
           <div class="auth-footer-links">
             <button type="button" class="text-link" data-forgot-pw>Forgot Password?</button>
-          </div>
-
-          <div class="demo-hint">
-            Demo: Username <strong>Karthik</strong> · Password <strong>mvp1</strong> (MVP Strikers)
           </div>
         </form>
       </div>
@@ -667,10 +665,6 @@
               Not registered yet?
               <button type="button" class="text-link" id="go-reg-free">Register here</button>
             </div>
-          </div>
-
-          <div class="demo-hint">
-            Demo: Username <strong>Vikram</strong> · Password <strong>vik1</strong>
           </div>
         </form>
       </div>
@@ -744,13 +738,13 @@
             </div>
           </div>
 
-          <button type="submit" class="btn btn-primary" id="rf-submit-btn">Register & Start Playing</button>
-          ${termsNoticeHtml()}
+          ${termsConsentHtml("rf-terms-check", false)}
+          <button type="submit" class="btn btn-primary" id="rf-submit-btn" disabled>Register & Start Playing</button>
         </form>
       </div>
     `;
 
-    bindTermsLinks();
+    bindTermsConsent("rf-terms-check", "rf-submit-btn");
 
     appEl.querySelector("#back-to-free-login").addEventListener("click", () => {
       state.formError = "";
@@ -760,6 +754,12 @@
 
     appEl.querySelector("#register-free-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const tcEl = appEl.querySelector("#rf-terms-check");
+      if (!tcEl || !tcEl.checked) {
+        state.formError = "Please accept the Terms and Conditions to register.";
+        renderRegisterFree();
+        return;
+      }
       const submitBtn = appEl.querySelector("#rf-submit-btn");
       setButtonBusy(submitBtn, true, "Registering...");
       const res = await Store.registerFreePlayer({
@@ -782,19 +782,41 @@
     });
   }
 
-  function termsNoticeHtml() {
+  function termsConsentHtml(checkboxId, checked = false) {
     return `
-      <p class="terms-note">
-        By registering, you have accepted the
-        <button type="button" class="terms-link" data-open-terms>Terms and Conditions</button>.
-      </p>
+      <div class="terms-consent-card">
+        <label class="terms-check-row" for="${checkboxId}">
+          <input type="checkbox" class="terms-checkbox" id="${checkboxId}" ${checked ? "checked" : ""} />
+          <span class="terms-check-text">
+            I accept the
+            <button type="button" class="terms-link" data-open-terms>Terms and Conditions</button>
+          </span>
+        </label>
+        <div class="terms-hint">
+          Click on <button type="button" class="terms-link" data-open-terms>Terms and Conditions</button> to visit T&amp;C.
+        </div>
+      </div>
     `;
   }
 
-  function bindTermsLinks() {
+  function bindTermsConsent(checkboxId, submitBtnId, onChange) {
     appEl.querySelectorAll("[data-open-terms]").forEach((btn) => {
-      btn.addEventListener("click", openTermsSheet);
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openTermsSheet();
+      });
     });
+
+    const checkbox = appEl.querySelector(`#${checkboxId}`);
+    const submitBtn = appEl.querySelector(`#${submitBtnId}`);
+    if (checkbox && submitBtn) {
+      submitBtn.disabled = !checkbox.checked;
+      checkbox.addEventListener("change", () => {
+        submitBtn.disabled = !checkbox.checked;
+        if (onChange) onChange(checkbox.checked);
+      });
+    }
   }
 
   function openTermsSheet() {
