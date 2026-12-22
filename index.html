@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cricket Aadudham" />
+  <title>Cricket Aadudham — Visakhapatnam</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="device-backdrop">
+    <div id="app" class="app-shell">
+      <!-- Dynamic view renders here -->
+    </div>
+  </div>
+
+  <!-- iOS-style Bottom Sheet / Modal container -->
+  <div id="sheet-overlay" class="sheet-overlay hidden" aria-hidden="true">
+    <div class="sheet-backdrop" data-close-sheet></div>
+    <div id="sheet-container" class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div id="sheet-body" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
