@@ -38,11 +38,13 @@
     user: null,
     teams: [],
     matches: [],
+    freePlayers: [],
     notifications: [],
     sentMatchRequests: [],
     myJoinRequests: [],
     matchRequestStatuses: {},
     joinRequestStatuses: {},
+    teamInviteStatuses: {},
     initialized: false
   };
 
@@ -65,11 +67,13 @@
     cache.user = null;
     cache.teams = [];
     cache.matches = [];
+    cache.freePlayers = [];
     cache.notifications = [];
     cache.sentMatchRequests = [];
     cache.myJoinRequests = [];
     cache.matchRequestStatuses = {};
     cache.joinRequestStatuses = {};
+    cache.teamInviteStatuses = {};
   }
 
   async function rpc(fnName, params = {}) {
@@ -170,11 +174,13 @@
       cache.user = res.user;
       cache.teams = res.teams || [];
       cache.matches = res.matches || [];
+      cache.freePlayers = res.freePlayers || [];
       cache.notifications = res.notifications || [];
       cache.sentMatchRequests = res.sentMatchRequests || [];
       cache.myJoinRequests = res.myJoinRequests || [];
       cache.matchRequestStatuses = res.matchRequestStatuses || {};
       cache.joinRequestStatuses = res.joinRequestStatuses || {};
+      cache.teamInviteStatuses = res.teamInviteStatuses || {};
       return { ok: true };
     },
 
@@ -196,6 +202,10 @@
 
     getMatches() {
       return cache.matches;
+    },
+
+    getFreePlayers() {
+      return cache.freePlayers;
     },
 
     getCurrentUserDetails() {
@@ -417,6 +427,31 @@
       return res;
     },
 
+    async createTeamFromFreePlayers({ teamName, location, invitedIds }) {
+      const name = String(teamName || "").trim();
+      if (!name) return { ok: false, error: "Please enter a team name." };
+      const res = await rpc("rpc_create_team_from_free_players", {
+        p_token: getToken(),
+        p_team_name: name,
+        p_location: String(location || "").trim(),
+        p_invited_ids: Array.isArray(invitedIds) ? invitedIds : []
+      });
+      if (!res.ok) return res;
+      await this.sync();
+      return res;
+    },
+
+    async respondTeamInvite(inviteId, accept) {
+      const res = await rpc("rpc_respond_team_invite", {
+        p_token: getToken(),
+        p_invite_id: inviteId,
+        p_accept: Boolean(accept)
+      });
+      if (!res.ok) return res;
+      await this.sync();
+      return res;
+    },
+
     getNotificationsForUser(user) {
       if (!user) return [];
       if (user.role === "player") {
@@ -462,6 +497,10 @@
 
     getJoinRequestStatus(refId) {
       return cache.joinRequestStatuses[refId] || "pending";
+    },
+
+    getTeamInviteStatus(refId) {
+      return cache.teamInviteStatuses[refId] || "pending";
     },
 
     async submitBugReport({ category, description }) {

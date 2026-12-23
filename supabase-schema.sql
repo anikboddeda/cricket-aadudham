@@ -26,6 +26,8 @@
 --   * rpc_respond_join_request(p_token, p_request_id, p_accept)
 --   * rpc_mark_notifications_read(p_token)
 --   * rpc_submit_bug_report(p_token, p_category, p_description)
+--   * rpc_create_team_from_free_players(p_token, p_team_name, p_location, p_invited_ids)
+--   * rpc_respond_team_invite(p_token, p_invite_id, p_accept)
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -98,11 +100,20 @@ create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   recipient_type text not null check (recipient_type in ('captain', 'free')),
   recipient_id uuid not null,
-  type text not null check (type in ('info', 'match_request', 'join_request')),
+  type text not null check (type in ('info', 'match_request', 'join_request', 'team_invite')),
   ref_id uuid,
   title text not null,
   body text not null,
   is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.team_invites (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  free_player_id uuid not null references public.free_players(id) on delete cascade,
+  invited_by_name text not null,
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
   created_at timestamptz not null default now()
 );
 

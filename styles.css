@@ -1409,7 +1409,7 @@ a {
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   border-top: 0.5px solid var(--separator);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .tab-btn {
@@ -1768,6 +1768,48 @@ a {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-tertiary);
+}
+
+/* Free Players tab & Create Team invite checklist */
+.create-team-banner {
+  background: var(--bg-card);
+  border: 1px solid rgba(22, 163, 74, 0.25);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.create-team-banner-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+
+.create-team-banner-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.invite-check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid var(--separator);
+  cursor: pointer;
+}
+
+.invite-check-row:last-child {
+  border-bottom: none;
+}
+
+.invite-check-row:active {
+  background: var(--bg-subtle);
 }
 
 .terms-link {

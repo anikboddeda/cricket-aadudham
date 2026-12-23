@@ -73,6 +73,11 @@
     homeLocation: "All",
     homeSearch: "",
 
+    freeSort: "newest",
+    freeLocation: "All",
+    freeSearch: "",
+    createFromFreeDraft: null,
+
     fixOpponentId: "",
     fixDate: Store.getFutureDate(1),
     fixTime: "06:30 AM",
@@ -931,12 +936,13 @@
   }
 
   /* =========================================================
-     MAIN LOGGED-IN APP (4 Tabs)
+     MAIN LOGGED-IN APP (5 Tabs)
      ========================================================= */
   function renderMainApp(user) {
     const unread = Store.getUnreadCount(user);
     let screenHtml = "";
     if (state.tab === "home") screenHtml = buildHomeHtml(user);
+    else if (state.tab === "free") screenHtml = buildFreePlayersHtml(user);
     else if (state.tab === "fix") screenHtml = buildFixMatchHtml(user);
     else if (state.tab === "matches") screenHtml = buildMatchesHtml();
     else screenHtml = buildYouHtml(user, unread);
@@ -950,6 +956,10 @@
         <button class="tab-btn ${state.tab === "home" ? "active" : ""}" data-tab="home">
           <span class="tab-icon-wrap">${ICONS.home}</span>
           <span>Home</span>
+        </button>
+        <button class="tab-btn ${state.tab === "free" ? "active" : ""}" data-tab="free">
+          <span class="tab-icon-wrap">${ICONS.team}</span>
+          <span>Free</span>
         </button>
         <button class="tab-btn ${state.tab === "fix" ? "active" : ""}" data-tab="fix">
           <span class="tab-icon-wrap">${ICONS.swords}</span>
@@ -981,9 +991,316 @@
     });
 
     if (state.tab === "home") bindHomeEvents(user);
+    else if (state.tab === "free") bindFreePlayersEvents(user);
     else if (state.tab === "fix") bindFixMatchEvents(user);
     else if (state.tab === "matches") bindMatchesEvents();
     else bindYouEvents(user);
+  }
+
+  /* ---------------- TAB: FREE PLAYERS ---------------- */
+  function getFilteredFreePlayers(list) {
+    let items = list.slice();
+    if (state.freeLocation !== "All") {
+      items = items.filter((fp) => fp.location === state.freeLocation);
+    }
+    const q = state.freeSearch.trim().toLowerCase();
+    if (q) {
+      items = items.filter(
+        (fp) =>
+          fp.username.toLowerCase().includes(q) ||
+          fp.location.toLowerCase().includes(q)
+      );
+    }
+    if (state.freeSort === "age_asc") {
+      items.sort((a, b) => Number(a.age) - Number(b.age));
+    } else if (state.freeSort === "age_desc") {
+      items.sort((a, b) => Number(b.age) - Number(a.age));
+    } else if (state.freeSort === "area") {
+      items.sort((a, b) => a.location.localeCompare(b.location) || a.username.localeCompare(b.username));
+    } else {
+      items.sort((a, b) => b.createdAt - a.createdAt);
+    }
+    return items;
+  }
+
+  function buildFreePlayersHtml(user) {
+    const allFree = Store.getFreePlayers();
+    const filtered = getFilteredFreePlayers(allFree);
+    const areas = ["All", ...Array.from(new Set(allFree.map((fp) => fp.location))).sort()];
+    const canCreateTeam = user.role === "free" && !user.team;
+
+    return `
+      <header class="nav-bar large">
+        <div class="nav-bar-top">
+          <div>
+            <h1 class="large-title">Free Players</h1>
+            <div class="nav-subtitle">${ICONS.pin} Available players in Visakhapatnam</div>
+          </div>
+          ${refreshBtnHtml()}
+        </div>
+      </header>
+
+      <div class="content-pad">
+        ${canCreateTeam ? `
+          <div class="create-team-banner">
+            <div>
+              <div class="create-team-banner-title">Form your own squad!</div>
+              <div class="create-team-banner-desc">
+                Pick free players below to invite. You'll become Captain (and can still log in as Free Player too).
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="open-create-from-free-btn">
+              ${ICONS.plus}<span>Create Team with Free Players</span>
+            </button>
+          </div>
+        ` : user.team ? `
+          <div class="disclaimer-box neutral">
+            ${ICONS.info}
+            <div>
+              You're already in <strong>${esc(user.team.name)}</strong>. Unassigned free players can form a new team from this tab.
+            </div>
+          </div>
+        ` : ""}
+
+        <section>
+          <div class="section-header">
+            <h2 class="section-title">
+              Available Players
+              <span class="count-pill green">${filtered.length}</span>
+            </h2>
+          </div>
+
+          <div class="controls-row no-scrollbar">
+            <select class="chip-select" id="free-sort-select" aria-label="Sort free players">
+              <option value="newest" ${state.freeSort === "newest" ? "selected" : ""}>Sort: Newest</option>
+              <option value="age_asc" ${state.freeSort === "age_asc" ? "selected" : ""}>Age: Low → High</option>
+              <option value="age_desc" ${state.freeSort === "age_desc" ? "selected" : ""}>Age: High → Low</option>
+              <option value="area" ${state.freeSort === "area" ? "selected" : ""}>Sort: Area (A–Z)</option>
+            </select>
+            <select class="chip-select" id="free-loc-select" aria-label="Filter free players by area">
+              ${areas
+                .map(
+                  (loc) =>
+                    `<option value="${esc(loc)}" ${state.freeLocation === loc ? "selected" : ""}>${
+                      loc === "All" ? "All Vizag Areas" : esc(loc)
+                    }</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <div class="search-box">
+            ${ICONS.search}
+            <input type="search" id="free-search-input" placeholder="Search free player or area..." value="${esc(state.freeSearch)}" />
+          </div>
+
+          ${
+            filtered.length
+              ? `<div class="group-card">
+                  ${filtered
+                    .map((fp) => {
+                      const isMe = user.role === "free" && user.freePlayerId === fp.id;
+                      return `
+                        <div class="team-list-row" style="cursor:default;">
+                          <div class="team-avatar ${isMe ? "green" : ""}">${esc(Store.getInitials(fp.username))}</div>
+                          <div class="team-row-body">
+                            <div class="team-row-title">
+                              <span>${esc(fp.username)}</span>
+                              <span class="status-badge ${isMe ? "dark" : "active"}">${isMe ? "You" : "Free"}</span>
+                            </div>
+                            <div class="team-row-meta">
+                              Age ${esc(fp.age)} · ${esc(fp.location)}
+                            </div>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>`
+              : `<div class="empty-state">
+                  <strong>No free players found</strong>
+                  <p>${allFree.length ? "Try changing your area filter or search text." : "Everyone is currently in a team, or no free players have signed up yet."}</p>
+                </div>`
+          }
+        </section>
+      </div>
+    `;
+  }
+
+  function bindFreePlayersEvents(user) {
+    const createBtn = appEl.querySelector("#open-create-from-free-btn");
+    if (createBtn) {
+      createBtn.addEventListener("click", () => {
+        state.createFromFreeDraft = {
+          teamName: "",
+          location: Store.VIZAG_TOWNS.includes(user.location) ? user.location : "MVP Colony",
+          customLocation: Store.VIZAG_TOWNS.includes(user.location) ? "" : (user.location || ""),
+          invitedIds: []
+        };
+        openCreateFromFreeSheet(user);
+      });
+    }
+
+    appEl.querySelector("#free-sort-select").addEventListener("change", (e) => {
+      state.freeSort = e.target.value;
+      render();
+    });
+
+    appEl.querySelector("#free-loc-select").addEventListener("change", (e) => {
+      state.freeLocation = e.target.value;
+      render();
+    });
+
+    const searchInput = appEl.querySelector("#free-search-input");
+    searchInput.addEventListener("input", (e) => {
+      state.freeSearch = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const next = appEl.querySelector("#free-search-input");
+      if (next) {
+        next.focus();
+        next.setSelectionRange(pos, pos);
+      }
+    });
+  }
+
+  function openCreateFromFreeSheet(user) {
+    if (!state.createFromFreeDraft) {
+      state.createFromFreeDraft = {
+        teamName: "",
+        location: Store.VIZAG_TOWNS.includes(user.location) ? user.location : "MVP Colony",
+        customLocation: "",
+        invitedIds: []
+      };
+    }
+    const d = state.createFromFreeDraft;
+    const isOther = d.location === "Other (Visakhapatnam)";
+    const others = Store.getFreePlayers().filter((fp) => fp.id !== user.freePlayerId);
+    const selectedSet = new Set(d.invitedIds);
+
+    openSheet(`
+      <div class="sheet-header">
+        <div>
+          <h2 class="sheet-title">Create Team</h2>
+          <div style="font-size:12.5px;color:var(--text-tertiary);">Invite free players to join your new squad</div>
+        </div>
+        <button type="button" class="sheet-close-btn" data-close-sheet>${ICONS.close}</button>
+      </div>
+
+      <div class="disclaimer-box">
+        ${ICONS.shield}
+        <div>
+          You'll become the <strong>Captain</strong> of this team and leave the Free Players list.
+          You can still log in as <strong>either Captain or Free Player</strong> with the same username &amp; password.
+          Invited players only join if they tap <strong>Accept</strong>.
+        </div>
+      </div>
+
+      <form id="create-from-free-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="cff-error"></div>
+
+        <div class="group-card">
+          <div class="field-row">
+            <label class="field-label" for="cff-team-name">New Team Name</label>
+            <input class="field-input" id="cff-team-name" type="text" placeholder="e.g. Vizag Warriors" value="${esc(d.teamName)}" required />
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="cff-loc">Location / Town</label>
+            <select class="field-select" id="cff-loc">${townOptionsHtml(d.location)}</select>
+          </div>
+          ${isOther ? `
+            <div class="field-row">
+              <label class="field-label" for="cff-custom-loc">Custom Town Name</label>
+              <input class="field-input" id="cff-custom-loc" type="text" placeholder="e.g. Kommadi" value="${esc(d.customLocation)}" required />
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="section-label" style="margin-bottom:-6px;">
+          <span>Invite Free Players</span>
+          <span style="color:var(--green);" id="cff-selected-count">${selectedSet.size} selected</span>
+        </div>
+
+        ${
+          others.length
+            ? `<div class="group-card">
+                ${others
+                  .map(
+                    (fp) => `
+                  <label class="invite-check-row" for="inv_${fp.id}">
+                    <input type="checkbox" class="terms-checkbox" id="inv_${fp.id}" data-invite-id="${fp.id}" ${selectedSet.has(fp.id) ? "checked" : ""} />
+                    <div class="team-row-body">
+                      <div class="team-row-title"><span>${esc(fp.username)}</span></div>
+                      <div class="team-row-meta">Age ${esc(fp.age)} · ${esc(fp.location)}</div>
+                    </div>
+                  </label>
+                `
+                  )
+                  .join("")}
+              </div>`
+            : `<div class="empty-state">
+                <strong>No other free players right now</strong>
+                <p>You can still create your team now and add or invite players later!</p>
+              </div>`
+        }
+
+        <button type="submit" class="btn btn-primary" id="cff-submit-btn">
+          ${ICONS.plus}<span>Create Team &amp; Send Invites</span>
+        </button>
+      </form>
+    `);
+
+    const syncDraft = () => {
+      d.teamName = sheetBody.querySelector("#cff-team-name").value;
+      d.location = sheetBody.querySelector("#cff-loc").value;
+      const customEl = sheetBody.querySelector("#cff-custom-loc");
+      if (customEl) d.customLocation = customEl.value;
+      d.invitedIds = Array.from(sheetBody.querySelectorAll("[data-invite-id]:checked")).map((el) =>
+        el.getAttribute("data-invite-id")
+      );
+    };
+
+    sheetBody.querySelector("#cff-loc").addEventListener("change", () => {
+      syncDraft();
+      openCreateFromFreeSheet(user);
+    });
+
+    sheetBody.querySelectorAll("[data-invite-id]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const count = sheetBody.querySelectorAll("[data-invite-id]:checked").length;
+        d.invitedIds = Array.from(sheetBody.querySelectorAll("[data-invite-id]:checked")).map((el) =>
+          el.getAttribute("data-invite-id")
+        );
+        const badge = sheetBody.querySelector("#cff-selected-count");
+        if (badge) badge.textContent = `${count} selected`;
+      });
+    });
+
+    sheetBody.querySelector("#create-from-free-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      syncDraft();
+      const submitBtn = sheetBody.querySelector("#cff-submit-btn");
+      setButtonBusy(submitBtn, true, "Creating team...");
+      const finalLocation =
+        d.location === "Other (Visakhapatnam)" ? d.customLocation.trim() : d.location;
+      const res = await Store.createTeamFromFreePlayers({
+        teamName: d.teamName,
+        location: finalLocation,
+        invitedIds: d.invitedIds
+      });
+      if (!res.ok) {
+        setButtonBusy(submitBtn, false);
+        sheetBody.querySelector("#cff-error").innerHTML =
+          `<div class="form-error">${ICONS.alert}<span>${esc(res.error)}</span></div>`;
+        return;
+      }
+      state.createFromFreeDraft = null;
+      state.tab = "home";
+      closeSheet();
+      const invMsg = res.invitedCount > 0 ? ` Sent ${res.invitedCount} invite(s)!` : "";
+      showToast(`${res.teamName} created!${invMsg}`, "success");
+      render();
+    });
   }
 
   function refreshBtnHtml() {
@@ -2030,6 +2347,18 @@
           } else {
             actionsHtml = `<span class="status-badge ${status === "accepted" ? "active" : "declined"}">${status.toUpperCase()}</span>`;
           }
+        } else if (n.type === "team_invite" && n.refId) {
+          const status = Store.getTeamInviteStatus(n.refId);
+          if (status === "pending") {
+            actionsHtml = `
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" data-ti-accept="${n.refId}">Accept &amp; Join</button>
+                <button type="button" class="btn btn-danger btn-sm" data-ti-decline="${n.refId}">Refuse</button>
+              </div>
+            `;
+          } else {
+            actionsHtml = `<span class="status-badge ${status === "accepted" ? "active" : "declined"}">${status === "declined" ? "REFUSED" : "ACCEPTED"}</span>`;
+          }
         }
 
         return `
@@ -2111,6 +2440,33 @@
         const res = await Store.respondJoinRequest(btn.getAttribute("data-jr-decline"), false);
         if (res.ok) {
           showToast("Join request declined");
+          openNotificationsSheet(Store.getCurrentUserDetails());
+        } else {
+          showToast(res.error, "error");
+        }
+      });
+    });
+
+    sheetBody.querySelectorAll("[data-ti-accept]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        setButtonBusy(btn, true, "...");
+        const res = await Store.respondTeamInvite(btn.getAttribute("data-ti-accept"), true);
+        if (res.ok) {
+          showToast(`Welcome to ${res.teamName}!`, "success");
+          openNotificationsSheet(Store.getCurrentUserDetails());
+        } else {
+          showToast(res.error, "error");
+          openNotificationsSheet(Store.getCurrentUserDetails());
+        }
+      });
+    });
+
+    sheetBody.querySelectorAll("[data-ti-decline]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        setButtonBusy(btn, true, "...");
+        const res = await Store.respondTeamInvite(btn.getAttribute("data-ti-decline"), false);
+        if (res.ok) {
+          showToast("Invite refused — you stayed a free player");
           openNotificationsSheet(Store.getCurrentUserDetails());
         } else {
           showToast(res.error, "error");
@@ -2246,7 +2602,18 @@
         </div>
 
         <div class="terms-item">
-          <div class="terms-item-title">6. Notifications &amp; Join Requests</div>
+          <div class="terms-item-title">6. Free Players Tab &amp; Team Invites</div>
+          <p class="terms-item-body">
+            The <strong>Free</strong> tab lists all unassigned free players (sortable by age &amp; area).
+            An unassigned free player can tap <strong>Create Team with Free Players</strong> to form a new
+            team, become Captain (and still log in as Free Player too), and send invite notifications.
+            Invited players only join if they tap <strong>Accept &amp; Join</strong>; if they refuse, they
+            stay on the Free Players list.
+          </p>
+        </div>
+
+        <div class="terms-item">
+          <div class="terms-item-title">7. Notifications &amp; Join Requests</div>
           <p class="terms-item-body">
             Open <strong>You → Notifications</strong> (red badge shows unread alerts) to Accept or Decline
             incoming match challenges and free-player join requests. Tap the circular <strong>Refresh</strong>
@@ -2255,7 +2622,7 @@
         </div>
 
         <div class="terms-item">
-          <div class="terms-item-title">7. Editing Your Team &amp; Player Numbers</div>
+          <div class="terms-item-title">8. Editing Your Team &amp; Player Numbers</div>
           <p class="terms-item-body">
             Captains can tap <strong>You → Edit Team &amp; Players</strong> to update team name, town, captain
             phone, or add/remove players. Note that player login numbers always follow their current order
@@ -2264,7 +2631,7 @@
         </div>
 
         <div class="terms-item">
-          <div class="terms-item-title">8. Forgot Password, Privacy &amp; Bugs</div>
+          <div class="terms-item-title">9. Forgot Password, Privacy &amp; Bugs</div>
           <p class="terms-item-body">
             Forgot your password or want your data removed? Message WhatsApp <strong>${Store.ADMIN_WHATSAPP}</strong>
             from your registered phone number. We never sell or share your data. Spot an issue? Send it via
@@ -2273,7 +2640,7 @@
         </div>
 
         <div class="terms-item">
-          <div class="terms-item-title">9. Tip: Use Like a Phone App</div>
+          <div class="terms-item-title">10. Tip: Use Like a Phone App</div>
           <p class="terms-item-body">
             On <strong>iPhone (Safari)</strong>: tap Share → <em>Add to Home Screen</em>.<br/>
             On <strong>Android (Chrome)</strong>: tap menu (⋮) → <em>Add to Home screen</em>.<br/>
