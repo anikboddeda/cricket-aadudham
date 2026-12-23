@@ -1,4 +1,5 @@
 -- Cricket Aadudham (Visakhapatnam) — Live Supabase Schema Reference
+-- Updated 2026-12-23: Added team_invites table & Free Player team creation RPCs.
 -- Already deployed to Supabase project: cricketaadudham (nqqmdsmkilhrlypricli)
 --
 -- Security architecture:

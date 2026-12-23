@@ -1,5 +1,6 @@
 /*
  * Cricket Aadudham — Live Supabase Data Store
+ * Updated 2026-12-23: Free Players directory & team invite RPCs.
  * Connects directly to Supabase PostgREST RPC endpoints using the
  * public publishable key (sent on the `apikey` header only per Supabase docs).
  * Passwords are bcrypt-hashed in the unexposed `private.credentials` schema,

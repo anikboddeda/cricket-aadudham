@@ -1,5 +1,6 @@
 /*
  * Cricket Aadudham — UI & Interaction Controller (Supabase Live Edition)
+ * Updated 2026-12-23: Free Players tab & Create Team with Free Players flow.
  * Clean iOS-inspired white / green / black mobile-first web app.
  */
 
